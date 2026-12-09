@@ -134,12 +134,12 @@ function optEd(id,f){
  modal(`<b>Añadir opciones a ${esc(l.n)}</b><div class="row" style="flex-wrap:wrap">${S.fam.map(x=>`<button class="btn ${x.id==f?'sel':''}" onclick="optEd('${id}','${x.id}')">${esc(x.n)}</button>`).join('')}</div>${S.prod.filter(p=>p.f==f).map(p=>{const o=l.o.find(x=>x.pid==p.id);return `<button class="btn row" onclick="optAdd('${id}','${p.id}','${f}')"><span style="flex:1;text-align:left">${esc(p.n)}${o?' X'+o.q:''}</span>${p.p?$$(p.p):'Sin costo'}</button>`}).join('')}<button class="btn pri" onclick="mc();render()">Listo</button>`)}
 function optAdd(id,pid,f){const l=cart.find(x=>x.id==id),p=S.prod.find(x=>x.id==pid),o=l.o.find(x=>x.pid==pid);o?o.q++:l.o.push({pid,n:p.n,p:p.p,q:1});optEd(id,f)}
 
-function famMenu(id){modal(`<b>${esc(S.fam.find(f=>f.id==id).n)}</b><button class="btn" onclick="famEd('${id}')">Cambiar nombre</button><button class="btn dng" onclick="ask('Se eliminará la familia y todos sus productos. ¿Continuar?','famDel(\'${id}\')')">Eliminar</button><button class="btn" onclick="mc()">Cerrar</button>`)}
+function famMenu(id){modal(`<b>${esc(S.fam.find(f=>f.id==id).n)}</b><button class="btn" onclick="famEd('${id}')">Cambiar nombre</button><button class="btn dng" onclick="ask('Se eliminará la familia y todos sus productos. ¿Continuar?','famDel(\\'${id}\\')')">Eliminar</button><button class="btn" onclick="mc()">Cerrar</button>`)}
 function famEd(id){const f=S.fam.find(x=>x.id==id);modal(`<b>${f?'Cambiar nombre':'Nueva familia'}</b><input id="fn" value="${f?esc(f.n):''}" placeholder="Nombre"><div class="row"><button class="btn pri" onclick="famOk('${id||''}')">Guardar</button><button class="btn" onclick="mc()">Cancelar</button></div>`)}
 function famOk(id){const n=$('#fn').value.trim();if(!n)return;if(id)S.fam.find(x=>x.id==id).n=n;else{const f={id:uid(),n};S.fam.push(f);fam=f.id}save();mc();render()}
 function famDel(id){S.fam=S.fam.filter(f=>f.id!=id);S.prod=S.prod.filter(p=>p.f!=id);fam=S.fam[0]&&S.fam[0].id;save();render()}
 
-function prodMenu(id){modal(`<b>${esc(S.prod.find(p=>p.id==id).n)}</b><button class="btn" onclick="prodEd('${id}')">Editar</button><button class="btn dng" onclick="ask('Se eliminará el producto para siempre. ¿Continuar?','prodDel(\'${id}\')')">Eliminar</button><button class="btn" onclick="mc()">Cerrar</button>`)}
+function prodMenu(id){modal(`<b>${esc(S.prod.find(p=>p.id==id).n)}</b><button class="btn" onclick="prodEd('${id}')">Editar</button><button class="btn dng" onclick="ask('Se eliminará el producto para siempre. ¿Continuar?','prodDel(\\'${id}\\')')">Eliminar</button><button class="btn" onclick="mc()">Cerrar</button>`)}
 function prodDel(id){S.prod=S.prod.filter(p=>p.id!=id);save();render()}
 function prodEd(id){
  const p=S.prod.find(x=>x.id==id);draft=p?{...p}:{f:fam,n:'',d:'',p:0,img:''};
