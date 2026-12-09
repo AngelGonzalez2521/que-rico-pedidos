@@ -2,6 +2,11 @@
 <html lang="es"><head><meta charset="utf-8">
 <title>QUE RICO PEDIDOS</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d1d1d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 :root{color-scheme:dark;--bg:#121212;--c:#1d1d1d;--b:#333;--o:#ff6a00;--be:#d9c3a0;--m:#9a9a9a}
 *{box-sizing:border-box}
@@ -167,4 +172,5 @@ function render(){
  const b=view=='pay'?payView():view=='hist'?histView():`<div class="main" style="flex:1">${famPanel()}${prodGrid()}${view=='main'?cartPanel():''}</div>`;
  $('#app').innerHTML=head()+(view=='main'||view=='cfg'?b:`<div class="main">${b}</div>`)}
 render();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script></body></html>
