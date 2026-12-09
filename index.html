@@ -39,6 +39,8 @@ input,select,textarea{background:#111;color:#fff;border:1px solid var(--b);borde
 .pan{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px;flex:1 1 320px}
 .pm{flex:1;padding:14px;text-align:center}
 .tk{display:none}
+.del{color:#f88}
+.tag{background:#4a1c1c;color:#f88;border-radius:6px;padding:1px 6px;font-weight:700;font-size:11px}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--o);padding:8px 14px;border-radius:8px;z-index:20}
 @media(max-width:700px){.fam{width:110px}.cart{width:220px}}
 @media print{body *{visibility:hidden}.tk,.tk *{visibility:visible}.tk{display:block;position:absolute;left:0;top:0;width:100%;color:#000;background:#fff}.tk div.b{padding:14px;border-bottom:1px dashed #000;page-break-inside:avoid}}
@@ -62,9 +64,9 @@ function toast(t){const e=document.createElement('div');e.id='toast';e.textConte
 function modal(h){$('#m').innerHTML=`<div class="ov" onclick="if(event.target==this)mc()"><div class="card">${h}</div></div>`}
 const mc=()=>{$('#m').innerHTML=''};
 const ask=(m,fn)=>modal(`<div>${m}</div><div class="row"><button class="btn pri" onclick="mc();${fn}">Aceptar</button><button class="btn" onclick="mc()">Cancelar</button></div>`);
-function lpd(fn,id){fired=false;clearTimeout(tm);tm=setTimeout(()=>{fired=true;fn(id)},LP)}
+function lpd(fn,id,ms){fired=false;clearTimeout(tm);tm=setTimeout(()=>{fired=true;fn(id)},ms||LP)}
 const lpu=()=>clearTimeout(tm);
-const lpA=(fn,id,tap)=>`onpointerdown="lpd(${fn},'${id}')" onpointerup="lpu()" onpointerleave="lpu()" onpointercancel="lpu()" oncontextmenu="return false" onclick="if(fired){fired=false;return}${tap}"`;
+const lpA=(fn,id,tap,ms)=>`onpointerdown="lpd(${fn},'${id}',${ms||LP})" onpointerup="lpu()" onpointerleave="lpu()" onpointercancel="lpu()" oncontextmenu="return false" onclick="if(fired){fired=false;return}${tap}"`;
 function fs(on){try{on?document.documentElement.requestFullscreen():document.fullscreenElement&&document.exitFullscreen()}catch(e){toast('Pantalla completa no disponible aquí')}}
 function go(v){view=v;render()}
 
@@ -98,21 +100,28 @@ function payView(){
  ${pay=='Efectivo'?`<div style="margin-top:12px"><div class="sm">Monto recibido</div><input type="number" inputmode="numeric" value="${recv||''}" oninput="recv=+this.value;$('#chg').textContent=recv>=${t}?'Cambio: '+$$(recv-${t}):'Falta: '+$$(${t}-recv)"><div id="chg" style="margin-top:6px;color:var(--be)">${recv?(ch>=0?'Cambio: '+$$(ch):'Falta: '+$$(-ch)):''}</div><button class="btn" style="margin-top:6px" onclick="recv=${t};render()">Exacto</button></div>`:''}
  <button class="btn pri" style="width:100%;margin-top:16px;padding:14px" onclick="confirmSale()">CONFIRMAR VENTA — ${$$(t)}</button><button class="btn" style="width:100%;margin-top:6px" onclick="go('main')">CANCELAR OPERACIÓN</button></div></div>`}
 
+const sum=l=>l.filter(s=>!s.del).reduce((x,s)=>x+s.total,0);
 function histView(){
  const today=dk(Date.now());hf=hf||today;ht=ht||hf;
  const [a,b]=hf<=ht?[hf,ht]:[ht,hf];
  const L=S.sales.filter(s=>dk(s.t)>=a&&dk(s.t)<=b).sort((x,y)=>y.t-x.t);
- const mo=a.slice(0,7),mt=S.sales.filter(s=>dk(s.t).slice(0,7)==mo).reduce((x,s)=>x+s.total,0);
+ const mo=a.slice(0,7),mt=sum(S.sales.filter(s=>dk(s.t).slice(0,7)==mo)),nd=L.filter(s=>s.del).length;
  const days={};L.forEach(s=>(days[dk(s.t)]=days[dk(s.t)]||[]).push(s));
  return `<div class="page" style="flex-direction:column;flex-wrap:nowrap"><div class="row" style="flex-wrap:wrap"><label>Desde <input type="date" value="${hf}" onchange="hf=this.value;hs=null;render()"></label><label>Hasta <input type="date" value="${ht}" onchange="ht=this.value;hs=null;render()"></label></div>
- <div class="row" style="flex-wrap:wrap"><div class="pan">Total del período<div class="big">${$$(L.reduce((x,s)=>x+s.total,0))}</div></div><div class="pan">Total del mes (${mo})<div class="big">${$$(mt)}</div></div></div>
- ${Object.keys(days).sort().reverse().map(d=>`<div class="pan"><div class="row"><b style="flex:1">${d}</b><span class="pr">Total del día: ${$$(days[d].reduce((x,s)=>x+s.total,0))}</span></div>${days[d].map(s=>`<div class="ln row ${s.id==hs?'sel':''}" style="cursor:pointer;${s.id==hs?'background:#2b1c10':''}" onclick="hs=hs=='${s.id}'?null:'${s.id}';render()"><span>#${s.n} · ${new Date(s.t).toLocaleTimeString('es-AR',{timeStyle:'short'})}</span><span class="sm" style="flex:1">${s.items.map(i=>'x'+i.q+' '+esc(i.n)).join(', ')} · ${s.pay}</span><b>${$$(s.total)}</b></div>`).join('')}</div>`).join('')||'<p class="sm">No hay ventas en esas fechas.</p>'}
+ <div class="sm">Tocá una venta para seleccionarla. Mantenela presionada 1 segundo para revisar la orden o eliminarla.</div>
+ <div class="row" style="flex-wrap:wrap"><div class="pan">Total del período<div class="big">${$$(sum(L))}</div>${nd?`<div class="sm">${nd} eliminada${nd>1?'s':''} no incluida${nd>1?'s':''}</div>`:''}</div><div class="pan">Total del mes (${mo})<div class="big">${$$(mt)}</div></div></div>
+ ${Object.keys(days).sort().reverse().map(d=>`<div class="pan"><div class="row"><b style="flex:1">${d}</b><span class="pr">Total del día: ${$$(sum(days[d]))}</span></div>${days[d].map(s=>`<div class="ln" style="cursor:pointer;${s.id==hs?'background:#2b1c10':''}" ${lpA('saleMenu',s.id,`hs=hs=='${s.id}'?null:'${s.id}';render()`,1000)}><div class="row"><span>#${s.n} · ${new Date(s.t).toLocaleTimeString('es-AR',{timeStyle:'short'})}</span>${s.del?'<span class="tag">ELIMINADA</span>':''}<span class="sm" style="flex:1;${s.del?'text-decoration:line-through':''}">${s.items.map(i=>'x'+i.q+' '+esc(i.n)).join(', ')} · ${s.pay}</span><b style="${s.del?'text-decoration:line-through;color:var(--m)':''}">${$$(s.total)}</b></div>${s.del?`<div class="sm del">Eliminada el ${fmt(s.del.t)} · Motivo: ${esc(s.del.r)}</div>`:''}</div>`).join('')}</div>`).join('')||'<p class="sm">No hay ventas en esas fechas.</p>'}
  <div class="row" style="justify-content:flex-end;position:sticky;bottom:0;padding:8px 0"><span class="sm">${hs?'Solo la boleta seleccionada':'Todas las ventas del período'}</span><button class="btn" onclick="dl()">Descargar PDF</button><button class="btn pri" onclick="ask('¿Imprimir ${hs?'la boleta':'las ventas'}?','prt()')">Imprimir</button></div></div>`}
+
+function saleMenu(id){const s=S.sales.find(x=>x.id==id);modal(`<b>Venta #${s.n}</b><button class="btn" onclick="saleView('${id}')">Revisar orden</button>${s.del?'':`<button class="btn dng" onclick="saleDel('${id}')">Eliminar venta</button>`}<button class="btn" onclick="mc()">Cerrar</button>`)}
+function saleView(id){const s=S.sales.find(x=>x.id==id);modal(`<div class="row"><b style="flex:1">Orden #${s.n}</b><span class="sm">${fmt(s.t)}</span></div>${s.del?`<div class="del">ELIMINADA el ${fmt(s.del.t)}<br>Motivo: ${esc(s.del.r)}</div>`:''}${s.items.map(i=>`<div class="ln"><div class="row"><span class="bd">X${i.q}</span><span style="flex:1">${esc(i.n)}</span>${$$(i.total)}</div>${i.o.map(o=>`<div class="sm">+ ${esc(o.n)}${o.q>1?' X'+o.q:''} ${o.p?$$(o.p*o.q):''}</div>`).join('')}${i.d?`<div class="sm" style="color:var(--o)">Descuento -${$$(i.d)}</div>`:''}</div>`).join('')}<div class="row"><b style="flex:1">TOTAL (${s.pay})</b><span class="big">${$$(s.total)}</span></div><button class="btn" onclick="mc()">Cerrar</button>`)}
+function saleDel(id){modal(`<b>Eliminar venta</b><div class="sm">Se quitará de los totales del período y del mes, y quedará marcada como eliminada en el historial. El motivo es obligatorio.</div><textarea id="dr" rows="3" placeholder="Motivo de la eliminación"></textarea><div class="row"><button class="btn dng" onclick="saleDelOk('${id}')">Eliminar venta</button><button class="btn" onclick="mc()">Cancelar</button></div>`)}
+function saleDelOk(id){const r=$('#dr').value.trim();if(!r){$('#dr').style.borderColor='#f55';return toast('Escribí el motivo para poder eliminar')}S.sales.find(x=>x.id==id).del={t:Date.now(),r};save();mc();render();toast('Venta eliminada')}
 
 function prt(){
  const a=hf<=ht?hf:ht,b=hf<=ht?ht:hf;
  const L=hs?S.sales.filter(s=>s.id==hs):S.sales.filter(s=>dk(s.t)>=a&&dk(s.t)<=b).sort((x,y)=>x.t-y.t);
- $('#tk').innerHTML=L.map(s=>`<div class="b"><b>QUE RICO</b><br>Boleta #${s.n} · ${fmt(s.t)}<br>${s.items.map(i=>`${i.q}x ${esc(i.n)} ${$$(i.total)}${i.o.map(o=>`<br>&nbsp;+ ${esc(o.n)}`).join('')}${i.d?`<br>&nbsp;Desc -${$$(i.d)}`:''}<br>`).join('')}<b>TOTAL ${$$(s.total)}</b> (${s.pay})</div>`).join('')+(hs?'':`<div class="b"><b>Total período: ${$$(L.reduce((x,s)=>x+s.total,0))}</b></div>`);
+ $('#tk').innerHTML=L.map(s=>`<div class="b"><b>QUE RICO</b><br>Boleta #${s.n} · ${fmt(s.t)}<br>${s.items.map(i=>`${i.q}x ${esc(i.n)} ${$$(i.total)}${i.o.map(o=>`<br>&nbsp;+ ${esc(o.n)}`).join('')}${i.d?`<br>&nbsp;Desc -${$$(i.d)}`:''}<br>`).join('')}<b>TOTAL ${$$(s.total)}</b> (${s.pay})${s.del?`<br><b>ELIMINADA ${fmt(s.del.t)}</b> - Motivo: ${esc(s.del.r)}`:''}</div>`).join('')+(hs?'':`<div class="b"><b>Total período: ${$$(sum(L))}</b></div>`);
  try{window.print()}catch(e){}}
 function dl(){toast('En el diálogo elegí "Guardar como PDF"');prt()}
 
