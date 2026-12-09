@@ -52,7 +52,7 @@ input,select,textarea{background:#111;color:#fff;border:1px solid var(--b);borde
 </style></head><body>
 <div id="app"></div><div id="m"></div><div class="tk" id="tk"></div>
 <script>
-const LP=1500;
+const LP=600;
 let S=null;try{S=JSON.parse(localStorage.getItem('qr'))}catch(e){}
 S=S||{fam:[{id:'f1',n:'Hamburguesas'},{id:'f2',n:'Bebidas'}],prod:[],sales:[],seq:0};
 let cart=[],view='main',fam=S.fam[0]&&S.fam[0].id,pay='Efectivo',recv=0,hf='',ht='',hs=null,draft=null,optL=null,tm,fired=false;
@@ -113,9 +113,9 @@ function histView(){
  const mo=a.slice(0,7),mt=sum(S.sales.filter(s=>dk(s.t).slice(0,7)==mo)),nd=L.filter(s=>s.del).length;
  const days={};L.forEach(s=>(days[dk(s.t)]=days[dk(s.t)]||[]).push(s));
  return `<div class="page" style="flex-direction:column;flex-wrap:nowrap"><div class="row" style="flex-wrap:wrap"><label>Desde <input type="date" value="${hf}" onchange="hf=this.value;hs=null;render()"></label><label>Hasta <input type="date" value="${ht}" onchange="ht=this.value;hs=null;render()"></label></div>
- <div class="sm">Tocá una venta para seleccionarla. Mantenela presionada 1 segundo para revisar la orden o eliminarla.</div>
+ <div class="sm">Tocá una venta para seleccionarla. Mantenela presionada para revisar la orden o eliminarla.</div>
  <div class="row" style="flex-wrap:wrap"><div class="pan">Total del período<div class="big">${$$(sum(L))}</div>${nd?`<div class="sm">${nd} eliminada${nd>1?'s':''} no incluida${nd>1?'s':''}</div>`:''}</div><div class="pan">Total del mes (${mo})<div class="big">${$$(mt)}</div></div></div>
- ${Object.keys(days).sort().reverse().map(d=>`<div class="pan"><div class="row"><b style="flex:1">${d}</b><span class="pr">Total del día: ${$$(sum(days[d]))}</span></div>${days[d].map(s=>`<div class="ln" style="cursor:pointer;${s.id==hs?'background:#2b1c10':''}" ${lpA('saleMenu',s.id,`hs=hs=='${s.id}'?null:'${s.id}';render()`,1000)}><div class="row"><span>#${s.n} · ${new Date(s.t).toLocaleTimeString('es-AR',{timeStyle:'short'})}</span>${s.del?'<span class="tag">ELIMINADA</span>':''}<span class="sm" style="flex:1;${s.del?'text-decoration:line-through':''}">${s.items.map(i=>'x'+i.q+' '+esc(i.n)).join(', ')} · ${s.pay}</span><b style="${s.del?'text-decoration:line-through;color:var(--m)':''}">${$$(s.total)}</b></div>${s.del?`<div class="sm del">Eliminada el ${fmt(s.del.t)} · Motivo: ${esc(s.del.r)}</div>`:''}</div>`).join('')}</div>`).join('')||'<p class="sm">No hay ventas en esas fechas.</p>'}
+ ${Object.keys(days).sort().reverse().map(d=>`<div class="pan"><div class="row"><b style="flex:1">${d}</b><span class="pr">Total del día: ${$$(sum(days[d]))}</span></div>${days[d].map(s=>`<div class="ln" style="cursor:pointer;${s.id==hs?'background:#2b1c10':''}" ${lpA('saleMenu',s.id,`hs=hs=='${s.id}'?null:'${s.id}';render()`)}><div class="row"><span>#${s.n} · ${new Date(s.t).toLocaleTimeString('es-AR',{timeStyle:'short'})}</span>${s.del?'<span class="tag">ELIMINADA</span>':''}<span class="sm" style="flex:1;${s.del?'text-decoration:line-through':''}">${s.items.map(i=>'x'+i.q+' '+esc(i.n)).join(', ')} · ${s.pay}</span><b style="${s.del?'text-decoration:line-through;color:var(--m)':''}">${$$(s.total)}</b></div>${s.del?`<div class="sm del">Eliminada el ${fmt(s.del.t)} · Motivo: ${esc(s.del.r)}</div>`:''}</div>`).join('')}</div>`).join('')||'<p class="sm">No hay ventas en esas fechas.</p>'}
  <div class="row" style="justify-content:flex-end;position:sticky;bottom:0;padding:8px 0"><span class="sm">${hs?'Solo la boleta seleccionada':'Todas las ventas del período'}</span><button class="btn" onclick="dl()">Descargar PDF</button><button class="btn pri" onclick="ask('¿Imprimir ${hs?'la boleta':'las ventas'}?','prt()')">Imprimir</button></div></div>`}
 
 function saleMenu(id){const s=S.sales.find(x=>x.id==id);modal(`<b>Venta #${s.n}</b><button class="btn" onclick="saleView('${id}')">Revisar orden</button>${s.del?'':`<button class="btn dng" onclick="saleDel('${id}')">Eliminar venta</button>`}<button class="btn" onclick="mc()">Cerrar</button>`)}
