@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es-UY"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Respaldo · Que Rico Pedidos</title>
+<style>
+body{background:#121212;color:#fff;font:16px system-ui,sans-serif;max-width:520px;margin:0 auto;padding:20px}
+button{display:block;width:100%;padding:14px;margin:10px 0;border:0;border-radius:8px;background:#ff6a00;color:#fff;font:700 16px system-ui}
+button:disabled{opacity:.4}
+li{margin:2px 0}
+</style></head><body>
+<h2>Respaldo de datos</h2>
+<p>Esta página solo lee los datos. No borra ni modifica nada.</p>
+<p id="info"></p>
+<button id="dl" disabled>Descargar respaldo</button>
+<button id="sh" disabled>Compartir (Drive, WhatsApp…)</button>
+<ul id="list"></ul>
+<script>
+const $=id=>document.getElementById(id);
+let raw=null,S=null;
+try{raw=localStorage.getItem('qr');S=JSON.parse(raw)}catch(e){}
+if(!raw){
+  $('info').textContent='No hay datos en este navegador o dirección. Abrí esta página en el mismo navegador y sitio donde usás la app.';
+}else{
+  const prod=(S&&S.prod)||[];
+  $('info').textContent=S
+    ?`Familias: ${(S.fam||[]).length} · Productos: ${prod.length} · Con foto: ${prod.filter(p=>p.img).length} · Ventas: ${(S.sales||[]).length}`
+    :'Los datos no se pudieron leer, pero igual podés guardar una copia.';
+  prod.forEach(p=>{const li=document.createElement('li');li.textContent=`${p.n} — $${p.p}`;$('list').appendChild(li)});
+  const name='respaldo-que-rico-'+new Date().toISOString().slice(0,10)+'.json';
+  const file=new File([raw],name,{type:'text/plain'});
+  $('dl').disabled=false;
+  $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click()};
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    $('sh').disabled=false;
+    $('sh').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
+  }
+}
+</script></body></html>
