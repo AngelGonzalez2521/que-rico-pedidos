@@ -20,14 +20,15 @@ a{color:#ff6a00}
 const sb=supabase.createClient('https://zfyirnaxiuaiybvvfswa.supabase.co','sb_publishable_PHGwHSYhPqQ9-GuqHJkAcg_JCfUyj74');
 const o=document.getElementById('o');
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cuentaHtml=c=>c?`<div class="c"><div class="s">Cuenta de Mercado Pago a la que pertenece la clave guardada</div><code>ID: ${esc(c.id)}${c.apodo?' · '+esc(c.apodo):''}${c.pais?' · '+esc(c.pais):''}</code></div>`:'';
 async function init(){
  const{data}=await sb.auth.getSession();
  if(!data.session){o.innerHTML='Primero ingresá en la <a href="./">app de prueba</a> con tu usuario y volvé a esta página.';return}
  const{data:d,error}=await sb.functions.invoke('terminales',{body:{}});
- if(error){let m=error.message;try{m=(await error.context.json()).error||m}catch(e){}o.textContent=m;return}
+ if(error){let m=error.message,c=null;try{const j=await error.context.json();m=j.error||m;c=j.cuenta}catch(e){}o.innerHTML=cuentaHtml(c)+esc(m);return}
  const ts=d.terminales||[];
- if(!ts.length){o.textContent='Mercado Pago no devolvió terminales vinculadas a esta cuenta.';return}
- o.innerHTML=ts.map((t,i)=>`<div class="c"><div class="s">Terminal ${i+1}</div><code>${esc(t.id)}</code><div class="s">Modo: ${esc(t.operating_mode||'sin definir')}</div>${t.operating_mode=='PDV'?'':'<div class="s" style="color:#f88">Esta terminal no está en modo PDV: no recibirá cobros desde la app.</div>'}<button data-id="${esc(t.id)}" data-m="${esc(t.operating_mode||'')}">Usar esta terminal</button></div>`).join('')}
+ if(!ts.length){o.innerHTML=cuentaHtml(d.cuenta)+'<p>Mercado Pago no devolvió terminales vinculadas a esta cuenta.</p><p class="s">Compará el ID de arriba con el de tu cuenta de Mercado Pago. Si no coincide, la clave guardada es de otra cuenta (por ejemplo, de prueba).</p>';return}
+ o.innerHTML=cuentaHtml(d.cuenta)+ts.map((t,i)=>`<div class="c"><div class="s">Terminal ${i+1}</div><code>${esc(t.id)}</code><div class="s">Modo: ${esc(t.operating_mode||'sin definir')}</div>${t.operating_mode=='PDV'?'':'<div class="s" style="color:#f88">Esta terminal no está en modo PDV: no recibirá cobros desde la app.</div>'}<button data-id="${esc(t.id)}" data-m="${esc(t.operating_mode||'')}">Usar esta terminal</button></div>`).join('')}
 o.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-id]');if(!b)return;
  const{error}=await sb.from('configuracion').upsert([{clave:'pos_terminal_id',valor:b.dataset.id},{clave:'pos_habilitado',valor:b.dataset.m=='PDV'}]);
