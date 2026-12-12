@@ -50,7 +50,7 @@ input,select,textarea{background:#111;color:#fff;border:1px solid var(--b);borde
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--o);padding:8px 14px;border-radius:8px;z-index:20;max-width:92%}
 @media(max-width:700px){.fam{width:110px}.cart{width:220px}}
 @page{margin:3mm}
-@media print{body *{visibility:hidden}.tk,.tk *{visibility:visible}.tk{display:block;position:absolute;left:0;top:0;width:100%;color:#000;background:#fff;font:12px/1.35 monospace}.tk .b{padding:6px 2px;border-bottom:1px dashed #000;page-break-inside:avoid}.tk .pg{page-break-after:always}.tk hr{border:0;border-top:1px dashed #000}}
+@media print{body *{visibility:hidden}.tk,.tk *{visibility:visible}.tk{display:block;position:absolute;left:0;top:0;width:100%;color:#000;background:#fff;font:12px/1.35 monospace}.tk .b{padding:6px 2px;border-bottom:1px dashed #000;page-break-inside:avoid}.tk hr{border:0;border-top:1px dashed #000}}
 </style></head><body>
 <div id="app"></div><div id="m"></div><div class="tk" id="tk"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -70,7 +70,7 @@ const fmt=t=>new Date(t).toLocaleString('es-UY',{dateStyle:'short',timeStyle:'sh
 const printOn=()=>localStorage.getItem('qr_print')=='1';
 const viaPoint=()=>S.cfg.pos_habilitado===true;
 const DEV=(()=>{let d=localStorage.getItem('qr_dev');if(!d){d=(/Android/.test(navigator.userAgent)?'android':/iPad|iPhone/.test(navigator.userAgent)?'ios':'web')+'-'+Math.random().toString(36).slice(2,6);localStorage.setItem('qr_dev',d)}return d})();
-function toast(t){const e=document.createElement('div');e.id='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),3600)}
+function toast(t){const e=document.createElement('div');e.id='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),4200)}
 function modal(h,lock){$('#m').innerHTML=`<div class="ov" ${lock?'':'onclick="if(event.target==this)mc()"'}><div class="card">${h}</div></div>`}
 const mc=()=>{$('#m').innerHTML=''};
 const ask=(m,fn)=>{askCb=fn;modal(`<div>${m}</div><div class="row"><button class="btn pri" onclick="mc();askCb()">Aceptar</button><button class="btn" onclick="mc()">Cancelar</button></div>`)};
@@ -147,19 +147,16 @@ async function migrar(){
   localStorage.setItem('qr_migrado','1');await loadCat();mc();render();toast('Datos subidos ✓')
  }catch(e){mc();toast('No se pudo subir: '+(e.message||'error')+'. Podés reintentar.');migAsked=false}}
 
-/* ---------- impresión: ticket en la tablet, comanda en el Point ---------- */
+/* ---------- impresión: ticket y comanda seguidos, en la tablet ---------- */
 function printHtml(h){$('#tk').innerHTML=h;setTimeout(()=>{try{window.print()}catch(e){toast('No se pudo abrir la impresión')}},80)}
 const optsHtml=i=>(i.o||[]).map(o=>`<div style="padding-left:10px">+ ${esc(o.n)}${o.q>1?' x'+o.q:''}</div>`).join('');
 function docTicket(s){return `<div class="b"><div style="text-align:center"><b style="font-size:16px">QUE RICO</b><br>${fmt(s.t)}${s.n?' · #'+s.n:''}</div><hr>${s.items.map(i=>`<div>${i.q}x ${esc(i.n)} <span style="float:right">${$$(i.total)}</span></div>${optsHtml(i)}${i.d?`<div style="padding-left:10px">Desc -${$$(i.d)}</div>`:''}`).join('')}<hr><div><b>TOTAL</b><span style="float:right"><b>${$$(s.total)}</b></span></div><div>Pago: ${esc(s.pay||'')}</div><div style="text-align:center;margin-top:8px">¡Gracias!</div></div>`}
 function docComanda(s){return `<div class="b"><div style="text-align:center"><b style="font-size:18px">COMANDA${s.n?' #'+s.n:''}</b><br>${fmt(s.t)}</div><hr>${s.items.map(i=>`<div style="font-size:16px"><b>${i.q}x</b> ${esc(i.n)}</div>${optsHtml(i)}`).join('')}</div>`}
-async function comandaImp(s){
- if(!viaPoint())return printHtml(docComanda(s));
- const r=await callFn('imprimir-point',{numero:s.n||null,items:s.items.map(i=>({n:i.n,q:i.q,o:(i.o||[]).map(o=>({n:o.n,q:o.q}))}))});
- if(r.ok)toast('Comanda enviada al Point');
- else{toast('No salió en el Point: '+r.err+'. Se imprime en la tablet.');setTimeout(()=>printHtml(docComanda(s)),700)}}
-function printComandaActual(){if(!cart.length)return;comandaImp({n:null,t:Date.now(),items:cart.map(l=>({n:l.n,q:l.q,total:lt(l),o:l.o,d:l.d||0}))})}
+const docCorte=()=>'<div style="text-align:center;padding:8px 0">- - - - - - - - ✂ - - - - - - - -</div>';
+const docTodo=s=>docTicket(s)+docCorte()+docComanda(s);
+function printComandaActual(){if(!cart.length)return;printHtml(docComanda({n:null,t:Date.now(),items:cart.map(l=>({n:l.n,q:l.q,total:lt(l),o:l.o,d:l.d||0}))}))}
 function setPrint(v){localStorage.setItem('qr_print',v?'1':'0');render()}
-function reprint(id,k){const s=S.sales.find(x=>x.id==id);if(!s)return;mc();if(k=='c')comandaImp(s);else printHtml(docTicket(s))}
+function reprint(id,k){const s=S.sales.find(x=>x.id==id);if(!s)return;mc();printHtml(k=='c'?docComanda(s):docTodo(s))}
 
 /* ---------- pantallas ---------- */
 function head(){
@@ -167,6 +164,7 @@ function head(){
  return `<header><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M6 3v7a2 2 0 0 0 2 2v9M10 3v7M14 3v7M6 3v7M18 3c-2 2-2 6 0 8v10"/></svg></div>
  <div><b>QUE RICO</b> <span style="color:var(--be)">PEDIDOS</span> <span class="tag">PRUEBA</span><div class="sm">${{main:'Toma de pedidos',cfg:'Configuración · Familias y Productos',hist:'Historial de ventas',pay:'Finalizar y pagar'}[view]}</div></div><div class="sp"></div>
  ${view=='cfg'?`<button class="btn" onclick="posEd()">Cobro con Point${S.cfg.pos_habilitado===true?' ✓':''}</button><button class="btn" onclick="sb.auth.signOut()">Cerrar sesión</button>`:''}
+ ${view=='main'&&viaPoint()?`<button class="btn" onclick="libreEd()">Cobro libre</button>`:''}
  ${back?`<button class="btn pri" onclick="${back[1]}">← ${back[0]}</button>`:`<button class="btn" onclick="goHist()">Historial</button><button class="btn" onclick="go('cfg')">⚙ Configuración</button>`}
  <button class="btn" title="Achicar pantalla" onclick="fs(false)">✕</button><button class="btn" title="Pantalla completa" onclick="fs(true)">⧉</button></header>`}
 
@@ -183,8 +181,8 @@ function cartPanel(){
  const pr=printOn();
  return `<div class="cart"><div class="row" style="padding:12px"><b>PEDIDO ACTUAL</b><div class="sp"></div><span class="sm">${cart.reduce((a,l)=>a+l.q,0)} items</span></div><div class="lines">${cart.map(l=>`<div class="ln" ${lpA('lineMenu',l.id,'')}><div class="row"><span style="flex:1">${esc(l.n)}</span><span class="bd">X${l.q}</span><b>${$$(l.p*l.q)}</b></div>${l.o.map(o=>`<div class="sm row"><span style="flex:1">+ ${esc(o.n)}${o.q>1?' X'+o.q:''}</span>${o.p?$$(o.p*o.q):''}</div>`).join('')}${l.d?`<div class="sm row" style="color:var(--o)"><span style="flex:1">Descuento</span>-${$$(l.d)}</div>`:''}</div>`).join('')||'<p class="sm">Tocá un producto para agregarlo.<br>Mantené presionado un item para descuento u opciones.</p>'}</div>
  <div class="tot"><div class="row"><button class="btn ${pr?'sel':''}" style="flex:1" onclick="setPrint(1)">Imprimir</button><button class="btn ${pr?'':'sel'}" style="flex:1" onclick="setPrint(0)">No imprimir</button></div>
- <div class="sm" style="margin:4px 0">${pr?(viaPoint()?'Al finalizar: ticket en la tablet y comanda en el Point.':'Al finalizar se imprime ticket y comanda.'):''}</div>
- <button class="btn" style="width:100%" ${cart.length?'':'disabled'} onclick="printComandaActual()">Imprimir comanda ahora${viaPoint()?' (Point)':''}</button>
+ <div class="sm" style="margin:4px 0">${pr?'Al finalizar sale el ticket y, debajo, la comanda.':''}</div>
+ <button class="btn" style="width:100%" ${cart.length?'':'disabled'} onclick="printComandaActual()">Imprimir comanda ahora</button>
  <div class="row" style="margin:10px 0"><b style="flex:1">TOTAL:</b><span class="big">${$$(tot())}</span></div>
  <button class="btn pri" style="width:100%;margin-bottom:6px" ${cart.length?'':'disabled'} onclick="go('pay')">FINALIZAR PEDIDO</button>
  <button class="btn dng" style="width:100%" ${cart.length?'':'disabled'} onclick="ask('¿Cancelar y eliminar el pedido?',()=>{cart=[];render()})">CANCELAR PEDIDO</button></div></div>`}
@@ -211,7 +209,7 @@ function histView(){
  <div class="row" style="justify-content:flex-end;position:sticky;bottom:0;padding:8px 0"><span class="sm">${hs?'Solo la boleta seleccionada':'Todas las ventas del período'}</span><button class="btn" onclick="dl()">Descargar PDF</button><button class="btn pri" onclick="ask('¿Imprimir ${hs?'la boleta':'las ventas'}?',()=>prt())">Imprimir</button></div></div>`}
 
 function saleMenu(id){const s=S.sales.find(x=>x.id==id);if(!s)return;modal(`<b>Venta #${s.n}</b><button class="btn" onclick="saleView('${id}')">Revisar orden</button>${s.del?'':`<button class="btn dng" onclick="saleDel('${id}')">Eliminar venta</button>`}<button class="btn" onclick="mc()">Cerrar</button>`)}
-function saleView(id){const s=S.sales.find(x=>x.id==id);modal(`<div class="row"><b style="flex:1">Orden #${s.n}</b><span class="sm">${fmt(s.t)}</span></div>${s.del?`<div class="del">ELIMINADA el ${fmt(s.del.t)}<br>Motivo: ${esc(s.del.r)}</div>`:''}${s.items.map(i=>`<div class="ln"><div class="row"><span class="bd">X${i.q}</span><span style="flex:1">${esc(i.n)}</span>${$$(i.total)}</div>${(i.o||[]).map(o=>`<div class="sm">+ ${esc(o.n)}${o.q>1?' X'+o.q:''} ${o.p?$$(o.p*o.q):''}</div>`).join('')}${i.d?`<div class="sm" style="color:var(--o)">Descuento -${$$(i.d)}</div>`:''}</div>`).join('')}<div class="row"><b style="flex:1">TOTAL (${s.pay})</b><span class="big">${$$(s.total)}</span></div><div class="row"><button class="btn" style="flex:1" onclick="reprint('${id}','t')">Reimprimir ticket</button><button class="btn" style="flex:1" onclick="reprint('${id}','c')">Reimprimir comanda</button></div><button class="btn" onclick="mc()">Cerrar</button>`)}
+function saleView(id){const s=S.sales.find(x=>x.id==id);modal(`<div class="row"><b style="flex:1">Orden #${s.n}</b><span class="sm">${fmt(s.t)}</span></div>${s.del?`<div class="del">ELIMINADA el ${fmt(s.del.t)}<br>Motivo: ${esc(s.del.r)}</div>`:''}${s.items.map(i=>`<div class="ln"><div class="row"><span class="bd">X${i.q}</span><span style="flex:1">${esc(i.n)}</span>${$$(i.total)}</div>${(i.o||[]).map(o=>`<div class="sm">+ ${esc(o.n)}${o.q>1?' X'+o.q:''} ${o.p?$$(o.p*o.q):''}</div>`).join('')}${i.d?`<div class="sm" style="color:var(--o)">Descuento -${$$(i.d)}</div>`:''}</div>`).join('')}<div class="row"><b style="flex:1">TOTAL (${s.pay})</b><span class="big">${$$(s.total)}</span></div><div class="row"><button class="btn" style="flex:1" onclick="reprint('${id}','t')">Reimprimir ticket y comanda</button><button class="btn" style="flex:1" onclick="reprint('${id}','c')">Solo comanda</button></div><button class="btn" onclick="mc()">Cerrar</button>`)}
 function saleDel(id){modal(`<b>Eliminar venta</b><div class="sm">Se quitará de los totales del período y del mes, y quedará marcada como eliminada en el historial. El motivo es obligatorio.</div><textarea id="dr" rows="3" placeholder="Motivo de la eliminación"></textarea><div class="row"><button class="btn dng" onclick="saleDelOk('${id}')">Eliminar venta</button><button class="btn" onclick="mc()">Cancelar</button></div>`)}
 async function saleDelOk(id){
  const r=$('#dr').value.trim();if(!r){$('#dr').style.borderColor='#f55';return toast('Escribí el motivo para poder eliminar')}
@@ -230,12 +228,11 @@ async function callFn(n,body){
  if(error){let m=error.message;try{const j=await error.context.json();m=j.error||m}catch(e){}return{ok:false,err:m}}
  if(data&&data.error)return{ok:false,err:data.error};return{ok:true,d:data}}
 const callPoint=b=>callFn('point',b);
-function finishSale(row){
+function finishSale(row,keep){
  const s={n:row.numero,t:Date.now(),total:row.total,pay:row.metodo_pago,items:row.items};
- cart=[];recv=0;busy=false;view='main';render();toast('Venta guardada ✓');
- if(printOn()){
-  if(viaPoint()){comandaImp(s);printHtml(docTicket(s))}
-  else printHtml(`<div class="pg">${docTicket(s)}</div>${docComanda(s)}`)}}
+ if(!keep){cart=[];recv=0}
+ busy=false;view='main';render();toast('Venta guardada ✓');
+ if(printOn())printHtml(docTodo(s))}
 async function confirmSale(){
  const t=tot();if(pay=='Efectivo'&&recv&&recv<t)return toast('El monto recibido no alcanza');
  if(busy)return;busy=true;
@@ -248,6 +245,14 @@ async function confirmSale(){
  row.numero=data&&data.numero;
  if(usePoint){busy=false;pw={row,st:'enviando',msg:'',t:null};return enviarPoint()}
  finishSale(row)}
+function libreEd(){modal(`<b>Cobro libre con Point</b><div class="sm">Ingresá el importe y se envía al Point, sin armar un pedido.</div><input id="lm" type="number" inputmode="decimal" placeholder="Importe $"><input id="ld" placeholder="Detalle (opcional)"><div class="row"><button class="btn pri" onclick="libreOk()">Cobrar con Point</button><button class="btn" onclick="mc()">Cancelar</button></div>`)}
+async function libreOk(){
+ const m=Math.round((+$('#lm').value)*100)/100;if(!(m>0))return toast('Ingresá un importe');
+ const d=$('#ld').value.trim()||'Cobro libre';mc();
+ const row={id:uid(),creado_en:new Date().toISOString(),total:m,metodo_pago:'Tarjeta',estado:'pendiente_pago',dispositivo:DEV,items:[{n:d,q:1,total:m,o:[],d:0}]};
+ const{data,error}=await sb.from('ventas').insert(row).select('numero').single();
+ if(error)return toast('No se pudo crear el cobro: '+error.message);
+ row.numero=data&&data.numero;pw={row,libre:true,st:'enviando',msg:'',t:null};enviarPoint()}
 function showPoint(){
  const r=pw.row,t=$$(r.total);let h='';
  if(pw.st=='enviando')h=`<b>Enviando al Point…</b><div class="big">${t}</div>`;
@@ -265,7 +270,7 @@ async function pollPoint(){
  const r=await callPoint({action:'estado',venta_id:pw.row.id});
  if(!pw)return;
  if(r.ok){const e=r.d.estado;
-  if(e=='procesado'){const row=pw.row;pw=null;mc();return finishSale(row)}
+  if(e=='procesado'){const row=pw.row,k=pw.libre;pw=null;mc();return finishSale(row,k)}
   if(e=='rechazado'){pw.st='rechazado';pw.msg=r.d.detalle||'';return showPoint()}
   if(e=='cancelado'||e=='expirado'){pw=null;mc();return toast('Cobro '+e)}}
  pw.t=setTimeout(pollPoint,3500)}
@@ -275,16 +280,28 @@ async function cancelarCobro(){
  if(!r.ok){toast(r.err);if(pw.st=='esperando')pw.t=setTimeout(pollPoint,3500);return}
  pw=null;mc();toast('Cobro cancelado')}
 async function sinPoint(){
- const row=pw.row;clearTimeout(pw.t);
- if(await w(sb.from('ventas').update({estado:'confirmada'}).eq('id',row.id))){pw=null;mc();finishSale(row)}}
+ const row=pw.row,k=pw.libre;clearTimeout(pw.t);
+ if(await w(sb.from('ventas').update({estado:'confirmada'}).eq('id',row.id))){pw=null;mc();finishSale(row,k)}}
 function posEd(){
- const c=S.cfg;
- modal(`<b>Cobro con Point</b><div class="sm">Terminal Point Smart 2 (N950). Su identificador empieza con NEWLAND_N950__</div><input id="pt" placeholder="NEWLAND_N950__..." value="${esc(c.pos_terminal_id||'')}"><label class="row"><input type="checkbox" id="pe" style="width:auto" ${c.pos_habilitado===true?'checked':''}> Activar cobro con Point</label><label class="sm">Comprobante del Point<select id="pk"><option value="seller_ticket" ${c.pos_ticket_en_terminal!='no_ticket'?'selected':''}>Que imprima el Point</option><option value="no_ticket" ${c.pos_ticket_en_terminal=='no_ticket'?'selected':''}>Que no imprima</option></select></label><div class="row"><button class="btn pri" onclick="posOk()">Guardar</button><button class="btn" onclick="mc()">Cancelar</button></div>`)}
+ const c=S.cfg,on=c.pos_habilitado===true;
+ modal(`<b>Cobro con Point</b><div class="sm">Terminal: ${esc(c.pos_terminal_id||'sin configurar')}</div>
+ <div class="sm">Modo actual: <b style="color:${on?'var(--o)':'#fff'}">${on?'cobrar desde la app (PDV)':'cobrar desde el Point (manual)'}</b></div>
+ <button class="btn ${on?'':'pri'}" ${c.pos_terminal_id?'':'disabled'} onclick="modoPoint('STANDALONE')">Cobrar desde el Point (manual)</button>
+ <button class="btn ${on?'pri':''}" ${c.pos_terminal_id?'':'disabled'} onclick="modoPoint('PDV')">Cobrar desde la app (PDV)</button>
+ <div class="sm">Un Point trabaja en un modo a la vez. En modo manual escribís el monto en el propio Point y la venta no queda en esta app. En modo app, el importe se envía desde acá. Si el Point no cambia enseguida, apagalo y prendelo.</div>
+ <label class="sm">Comprobante del Point<select id="pk"><option value="seller_ticket" ${c.pos_ticket_en_terminal!='no_ticket'?'selected':''}>Que imprima el Point</option><option value="no_ticket" ${c.pos_ticket_en_terminal=='no_ticket'?'selected':''}>Que no imprima</option></select></label>
+ <div class="row"><button class="btn pri" onclick="posOk()">Guardar</button><button class="btn" onclick="mc()">Cerrar</button></div>`)}
+async function modoPoint(m){
+ const id=S.cfg.pos_terminal_id;if(!id)return toast('Falta configurar la terminal');
+ mc();toast('Cambiando modo del Point…');
+ const r=await callFn('terminales',{cambiar_modo:{id,modo:m}});
+ if(!r.ok)return toast(r.err);
+ await w(sb.from('configuracion').upsert([{clave:'pos_habilitado',valor:m=='PDV'}]));
+ await loadCat();render();
+ toast(m=='PDV'?'Listo: se cobra desde la app. Si el Point no responde, reinicialo.':'Listo: ahora cobrás desde el menú del Point. Si no te deja ingresar el monto, reinicialo.')}
 async function posOk(){
- const id=$('#pt').value.trim(),en=$('#pe').checked;
- if(en&&!/^NEWLAND_N950__/.test(id))return toast('El identificador debe empezar con NEWLAND_N950__');
  mc();
- if(await w(sb.from('configuracion').upsert([{clave:'pos_terminal_id',valor:id},{clave:'pos_habilitado',valor:en},{clave:'pos_ticket_en_terminal',valor:$('#pk').value}]))){await loadCat();render();toast('Guardado ✓')}}
+ if(await w(sb.from('configuracion').upsert([{clave:'pos_ticket_en_terminal',valor:$('#pk').value}]))){await loadCat();render();toast('Guardado ✓')}}
 
 function addP(id){
  const p=S.prod.find(x=>x.id==id),l=cart.find(x=>x.pid==id&&!x.o.length&&!x.d);
