@@ -59,7 +59,7 @@ input,select,textarea{background:#111;color:#fff;border:1px solid var(--b);borde
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const SB_URL='https://zfyirnaxiuaiybvvfswa.supabase.co',SB_KEY='sb_publishable_PHGwHSYhPqQ9-GuqHJkAcg_JCfUyj74';
-const LP=600;
+const LP=600,POLL=1000;
 const sb=(typeof supabase!=='undefined')?supabase.createClient(SB_URL,SB_KEY):null;
 let S={fam:[],prod:[],sales:[],cfg:{}},user=null,cart=[],view='main',fam=null,pay='Efectivo',recv=0,hf='',ht='',hs=null,draft=null,optL=null,tm,fired=false,noclick=false,dr=null,msg='',busy=false,migAsked=false,askCb=null,ch=null,tmr=null,pw=null;
 const $=s=>document.querySelector(s);
@@ -152,9 +152,9 @@ async function migrar(){
 
 /* ---------- impresión: en el Point (ticket y comanda seguidos) o en la tablet ---------- */
 function printHtml(h){$('#tk').innerHTML=h;setTimeout(()=>{try{window.print()}catch(e){toast('No se pudo abrir la impresión')}},80)}
-const optsHtml=i=>(i.o||[]).map(o=>`<div style="padding-left:10px">+ ${esc(o.n)}${o.q>1?' x'+o.q:''}</div>`).join('');
+const optsHtml=(i,sz)=>(i.o||[]).map(o=>`<div style="padding-left:10px;${sz?'font-size:'+sz+'px':''}">+ ${esc(o.n)}${o.q>1?' x'+o.q:''}</div>`).join('');
 function docTicket(s){return `<div class="b"><div style="text-align:center"><b style="font-size:16px">QUE RICO</b><br>${fmt(s.t)}${s.n?' · #'+s.n:''}</div><hr>${s.items.map(i=>`<div>${i.q}x ${esc(i.n)} <span style="float:right">${$$(i.total)}</span></div>${optsHtml(i)}${i.d?`<div style="padding-left:10px">Desc -${$$(i.d)}</div>`:''}`).join('')}<hr><div><b>TOTAL</b><span style="float:right"><b>${$$(s.total)}</b></span></div><div>Pago: ${esc(s.pay||'')}</div><div style="text-align:center;margin-top:8px">¡Gracias!</div></div>`}
-function docComanda(s){return `<div class="b"><div style="text-align:center"><b style="font-size:18px">COMANDA${s.n?' #'+s.n:''}</b><br>${fmt(s.t)}</div><hr>${s.items.map(i=>`<div style="font-size:16px"><b>${i.q}x</b> ${esc(i.n)}</div>${optsHtml(i)}`).join('')}</div>`}
+function docComanda(s){return `<div class="b"><div style="text-align:center"><b style="font-size:22px">COMANDA${s.n?' #'+s.n:''}</b><br>${fmt(s.t)}</div><hr>${s.items.map(i=>`<div style="font-size:22px;margin-top:6px"><b>${i.q}x</b> ${esc(i.n)}</div>${optsHtml(i,18)}`).join('')}</div>`}
 const docCorte=()=>'<div style="text-align:center;padding:8px 0">- - - - - - - - ✂ - - - - - - - -</div>';
 const docTodo=s=>docTicket(s)+docCorte()+docComanda(s);
 async function imprimir(s,ticket){
@@ -274,7 +274,7 @@ async function enviarPoint(){
  pw.st='enviando';showPoint();
  const r=await callPoint({action:'crear',venta_id:pw.row.id});
  if(!r.ok){pw.st='error';pw.msg=r.err;return showPoint()}
- pw.st='esperando';showPoint();pw.t=setTimeout(pollPoint,3500)}
+ pw.st='esperando';showPoint();pw.t=setTimeout(pollPoint,POLL)}
 async function pollPoint(){
  if(!pw||pw.st!='esperando')return;
  const r=await callPoint({action:'estado',venta_id:pw.row.id});
@@ -283,11 +283,11 @@ async function pollPoint(){
   if(e=='procesado'){const row=pw.row,k=pw.libre;pw=null;mc();return finishSale(row,k)}
   if(e=='rechazado'){pw.st='rechazado';pw.msg=r.d.detalle||'';return showPoint()}
   if(e=='cancelado'||e=='expirado'){pw=null;mc();return toast('Cobro '+e)}}
- pw.t=setTimeout(pollPoint,3500)}
+ pw.t=setTimeout(pollPoint,POLL)}
 async function cancelarCobro(){
  if(!pw)return;clearTimeout(pw.t);
  const r=await callPoint({action:'cancelar',venta_id:pw.row.id});
- if(!r.ok){toast(r.err);if(pw.st=='esperando')pw.t=setTimeout(pollPoint,3500);return}
+ if(!r.ok){toast(r.err);if(pw.st=='esperando')pw.t=setTimeout(pollPoint,POLL);return}
  pw=null;mc();toast('Cobro cancelado')}
 async function sinPoint(){
  const row=pw.row,k=pw.libre;clearTimeout(pw.t);
