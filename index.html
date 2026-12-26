@@ -83,7 +83,8 @@ const lpu=()=>clearTimeout(tm);
 function lpc(e,fn,id){e.preventDefault();if(!fired){fired=true;clearTimeout(tm);fn(id)}return false}
 const lpA=(fn,id,tap)=>`onpointerdown="lpd(${fn},'${id}',${LP})" onpointerup="lpu()" onpointerleave="lpu()" onpointercancel="lpu()" oncontextmenu="return lpc(event,${fn},'${id}')" onclick="if(fired){fired=false;return}${tap}"`;
 function fs(on){try{on?document.documentElement.requestFullscreen():document.fullscreenElement&&document.exitFullscreen()}catch(e){toast('Pantalla completa no disponible aquí')}}
-function go(v){view=v;render()}
+let cfgOk=false;
+function go(v){if(v!='cfg')cfgOk=false;view=v;render()}
 async function goHist(){view='hist';hs=null;render();await histLoad();render()}
 
 /* ---------- datos en la nube ---------- */
@@ -174,9 +175,9 @@ function head(){
  const back={cfg:['SALIR',"go('main')"],hist:['VOLVER',"go('main')"],pay:['VOLVER AL PEDIDO',"go('main')"]}[view];
  return `<header><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M6 3v7a2 2 0 0 0 2 2v9M10 3v7M14 3v7M6 3v7M18 3c-2 2-2 6 0 8v10"/></svg></div>
  <div><b>QUE RICO</b> <span style="color:var(--be)">PEDIDOS</span><div class="sm">${{main:'Toma de pedidos',cfg:'Configuración · Familias y Productos',hist:'Historial de ventas',pay:'Finalizar y pagar'}[view]}</div></div><div class="sp"></div>
- ${view=='cfg'?`<button class="btn" onclick="posEd()">Cobro con Point${S.cfg.pos_habilitado===true?' ✓':''}</button><button class="btn" onclick="sb.auth.signOut()">Cerrar sesión</button>`:''}
+ ${view=='cfg'?`<button class="btn" onclick="claveCambiar()">Cambiar contraseña</button><button class="btn" onclick="posEd()">Cobro con Point${S.cfg.pos_habilitado===true?' ✓':''}</button><button class="btn" onclick="sb.auth.signOut()">Cerrar sesión</button>`:''}
  ${view=='main'&&viaPoint()?`<button class="btn" onclick="libreEd()">Cobro libre</button>`:''}
- ${back?`<button class="btn pri" onclick="${back[1]}">← ${back[0]}</button>`:`<button class="btn" onclick="goHist()">Historial</button><button class="btn" onclick="go('cfg')">⚙ Configuración</button>`}
+ ${back?`<button class="btn pri" onclick="${back[1]}">← ${back[0]}</button>`:`<button class="btn" onclick="goHist()">Historial</button><button class="btn" onclick="openCfg()">⚙ Configuración</button>`}
  <button class="btn" title="Achicar pantalla" onclick="fs(false)">✕</button><button class="btn" title="Pantalla completa" onclick="fs(true)">⧉</button></header>`}
 
 function famPanel(){
@@ -408,6 +409,45 @@ document.addEventListener('pointerup',endDragP);
 document.addEventListener('pointercancel',endDragP);
 document.addEventListener('touchmove',e=>{if(dp&&dp.on)e.preventDefault()},{passive:false});
 
+/* ---------- contraseña de Configuración ---------- */
+async function hashPw(p){
+ const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);
+ const b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode('quericopedidos-v1'),iterations:100000,hash:'SHA-256'},k,256);
+ return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function claveGet(){
+ const r=await sb.from('configuracion').select('valor').eq('clave','cfg_clave').maybeSingle();
+ if(r.error){toast('Necesitás internet para entrar a Configuración');return null}
+ return {h:r.data?r.data.valor:null}}
+async function openCfg(){
+ if(cfgOk)return go('cfg');
+ const c=await claveGet();if(!c)return;
+ if(!c.h)return claveNuevaEd();
+ modal(`<b>Configuración</b><div class="sm">Ingresá la contraseña para continuar.</div><input id="cp" type="password" autocomplete="off" placeholder="Contraseña" onkeydown="if(event.key=='Enter')claveOk()"><div class="row"><button class="btn pri" onclick="claveOk()">Entrar</button><button class="btn" onclick="mc()">Cancelar</button></div>`);
+ setTimeout(()=>{const i=$('#cp');if(i)i.focus()},50)}
+async function claveOk(){
+ const p=$('#cp').value;if(!p)return;
+ const c=await claveGet();if(!c)return;
+ if(c.h&&(await hashPw(p))===c.h){cfgOk=true;mc();go('cfg')}
+ else{$('#cp').value='';$('#cp').style.borderColor='#f55';toast('Contraseña incorrecta')}}
+function claveNuevaEd(){
+ modal(`<b>Crear contraseña de Configuración</b><div class="sm">Elegí una contraseña (mínimo 4 caracteres). Se va a pedir cada vez que se entre a Configuración, en cualquier aparato.</div><input id="c1" type="password" autocomplete="off" placeholder="Contraseña nueva"><input id="c2" type="password" autocomplete="off" placeholder="Repetir contraseña"><div class="row"><button class="btn pri" onclick="claveNueva()">Guardar y entrar</button><button class="btn" onclick="mc()">Cancelar</button></div>`)}
+async function claveNueva(){
+ const a=$('#c1').value,b=$('#c2').value;
+ if(a.length<4)return toast('Mínimo 4 caracteres');
+ if(a!==b)return toast('Las contraseñas no coinciden');
+ const c=await claveGet();if(!c)return;
+ if(c.h){mc();return toast('Ya hay una contraseña creada')}
+ if(await w(sb.from('configuracion').upsert([{clave:'cfg_clave',valor:await hashPw(a)}]))){cfgOk=true;mc();await loadCat();go('cfg');toast('Contraseña creada ✓')}}
+function claveCambiar(){
+ modal(`<b>Cambiar contraseña</b><input id="c0" type="password" autocomplete="off" placeholder="Contraseña actual"><input id="c1" type="password" autocomplete="off" placeholder="Contraseña nueva"><input id="c2" type="password" autocomplete="off" placeholder="Repetir contraseña nueva"><div class="row"><button class="btn pri" onclick="claveCambiarOk()">Guardar</button><button class="btn" onclick="mc()">Cancelar</button></div>`)}
+async function claveCambiarOk(){
+ const o=$('#c0').value,a=$('#c1').value,b=$('#c2').value;
+ if(a.length<4)return toast('Mínimo 4 caracteres');
+ if(a!==b)return toast('Las contraseñas nuevas no coinciden');
+ const c=await claveGet();if(!c)return;
+ if(!c.h||(await hashPw(o))!==c.h)return toast('La contraseña actual no es correcta');
+ if(await w(sb.from('configuracion').upsert([{clave:'cfg_clave',valor:await hashPw(a)}]))){mc();await loadCat();render();toast('Contraseña cambiada ✓')}}
+
 /* ---------- productos ---------- */
 function prodMenu(id){const p=S.prod.find(x=>x.id==id);if(!p)return;modal(`<b>${esc(p.n)}</b><button class="btn" onclick="prodEd('${id}')">Editar</button><button class="btn dng" onclick="ask('Se eliminará el producto para siempre. ¿Continuar?',()=>prodDel('${id}'))">Eliminar</button><button class="btn" onclick="mc()">Cerrar</button>`)}
 async function prodDel(id){if(await w(sb.from('productos').update({borrado_en:new Date().toISOString()}).eq('id',id))){await loadCat();render()}}
@@ -433,7 +473,7 @@ function render(){
 
 (async()=>{
  if(!sb){$('#app').innerHTML='<p style="padding:20px">No se pudo cargar la conexión con la nube. Revisá tu internet y recargá la página.</p>';return}
- sb.auth.onAuthStateChange(ev=>{if(ev=='SIGNED_OUT'){user=null;ch=null;render()}});
+ sb.auth.onAuthStateChange(ev=>{if(ev=='SIGNED_OUT'){user=null;ch=null;cfgOk=false;render()}});
  const{data}=await sb.auth.getSession();
  if(data.session){user=data.session.user;await start()}else render()})();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
