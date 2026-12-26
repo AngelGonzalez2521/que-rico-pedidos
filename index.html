@@ -28,6 +28,7 @@ header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(-
 .btn:disabled{opacity:.45}
 .lift{position:relative;z-index:5;border-color:var(--o);box-shadow:0 8px 20px #000;background:#3a2a1c}
 .ins{box-shadow:0 -4px 0 var(--o)}
+.pins{box-shadow:-6px 0 0 var(--o)}
 .card2{background:var(--c);border:1px solid var(--b);border-radius:10px;overflow:hidden;user-select:none;-webkit-user-select:none;cursor:pointer}
 .card2 .im{height:100px;background:#2a2a2a center/cover}
 .card2 .tx{padding:8px}.d{color:var(--m);font-size:12px;min-height:30px}
@@ -111,7 +112,7 @@ async function histLoad(){
  try{S.sales=(await fetchSales(lo.toISOString(),(hiA>hiM?hiA:hiM).toISOString())).map(mapSale)}catch(e){toast('No se pudo cargar el historial')}}
 function subscribe(){
  if(ch)return;
- const f=t=>()=>{clearTimeout(tmr);tmr=setTimeout(async()=>{if(dr&&dr.on)return;try{if(t=='v'){if(view=='hist'){await histLoad();render()}}else{await loadCat();render()}}catch(e){}},400)};
+ const f=t=>()=>{clearTimeout(tmr);tmr=setTimeout(async()=>{if((dr&&dr.on)||(dp&&dp.on))return;try{if(t=='v'){if(view=='hist'){await histLoad();render()}}else{await loadCat();render()}}catch(e){}},400)};
  ch=sb.channel('qr').on('postgres_changes',{event:'*',schema:'public',table:'familias'},f('c')).on('postgres_changes',{event:'*',schema:'public',table:'productos'},f('c')).on('postgres_changes',{event:'*',schema:'public',table:'ventas'},f('v')).subscribe()}
 const pendGet=()=>{try{return JSON.parse(localStorage.getItem('qr_pend'))||[]}catch(e){return[]}};
 async function flushPending(){
@@ -185,7 +186,7 @@ function famPanel(){
 function prodGrid(){
  const c=view=='cfg',ps=S.prod.filter(p=>p.f==fam),f=S.fam.find(x=>x.id==fam);
  if(!f)return `<div class="prods sm">Creá una familia en Configuración para empezar.</div>`;
- return `<div class="prods"><h2 style="margin:0 0 10px">${esc(f.n)} <span class="sm">${ps.length} productos</span></h2><div class="grid">${ps.map(p=>`<div class="card2" ${c?lpA('prodMenu',p.id,''):`onclick="addP('${p.id}')"`}><div class="im" style="${p.img?`background-image:url(${p.img})`:''}"></div><div class="tx"><b>${esc(p.n)}</b><div class="d">${esc(p.d)}</div><div class="pr">${$$(p.p)}</div></div></div>`).join('')}${c||!ps.length?`<div class="card2 add" onclick="prodEd()">+</div>`:''}</div>${c?'<p class="sm">Mantené presionado un producto para editar o eliminar</p>':''}</div>`}
+ return `<div class="prods"><h2 style="margin:0 0 10px">${esc(f.n)} <span class="sm">${ps.length} productos</span></h2><div class="grid">${ps.map(p=>`<div class="card2" ${c?`data-pid="${p.id}" oncontextmenu="return false" onclick="if(noclick){noclick=false;return}"`:`onclick="addP('${p.id}')"`}><div class="im" style="${p.img?`background-image:url(${p.img})`:''}"></div><div class="tx"><b>${esc(p.n)}</b><div class="d">${esc(p.d)}</div><div class="pr">${$$(p.p)}</div></div></div>`).join('')}${c||!ps.length?`<div class="card2 add" onclick="prodEd()">+</div>`:''}</div>${c?'<p class="sm">Mantené presionado un producto para editar o eliminar. Si lo mantenés más de 1 segundo sin soltar, podés moverlo de lugar</p>':''}</div>`}
 
 function cartPanel(){
  const pr=printOn();
@@ -369,6 +370,43 @@ const endDrag=e=>{
 document.addEventListener('pointerup',endDrag);
 document.addEventListener('pointercancel',endDrag);
 document.addEventListener('touchmove',e=>{if(dr&&dr.on)e.preventDefault()},{passive:false});
+
+
+/* arrastrar productos dentro de la familia (Configuración): mantener +1 s sin soltar */
+let dp=null;
+const clp=()=>{if(dp){clearTimeout(dp.t1);clearTimeout(dp.t2)}};
+document.addEventListener('pointerdown',e=>{
+ const b=e.target.closest('[data-pid]');if(!b||view!='cfg')return;
+ dp={id:b.dataset.pid,el:b,y:e.clientY,x:e.clientX,armed:false,on:false,moved:false,pid:e.pointerId,before:null};
+ dp.t1=setTimeout(()=>{if(dp)dp.armed=true},LP);
+ dp.t2=setTimeout(()=>{if(!dp)return;dp.on=true;dp.el.classList.add('lift');try{dp.el.setPointerCapture(dp.pid)}catch(x){}if(navigator.vibrate)navigator.vibrate(25)},1000)});
+document.addEventListener('pointermove',e=>{
+ if(!dp)return;const dx=e.clientX-dp.x,dy=e.clientY-dp.y;
+ if(!dp.on){if(Math.abs(dy)>12||Math.abs(dx)>12){clp();dp=null}return}
+ if(Math.abs(dy)>8||Math.abs(dx)>8)dp.moved=true;
+ dp.el.style.transform=`translate(${dx}px,${dy}px)`;
+ const g=document.querySelector('.grid');if(!g)return;
+ g.querySelectorAll('.pins').forEach(x=>x.classList.remove('pins'));
+ dp.before=null;
+ for(const s of [...g.querySelectorAll('[data-pid]')].filter(x=>x!=dp.el)){const r=s.getBoundingClientRect();if(e.clientY<r.top||(e.clientY<r.bottom&&e.clientX<r.left+r.width/2)){dp.before=s;break}}
+ const m=dp.before||g.querySelector('.add');if(m)m.classList.add('pins')});
+async function reorderProd(ids){
+ const mine=ids.map(i=>S.prod.find(p=>p.id==i)).filter(Boolean);
+ S.prod=S.prod.filter(p=>p.f!=fam).concat(mine);render();
+ const rs=await Promise.all(mine.map((p,i)=>sb.from('productos').update({orden:i}).eq('id',p.id)));
+ const bad=rs.find(r=>r.error);
+ if(bad){toast('No se pudo guardar el orden: '+(bad.error.message||'error'));await loadCat();render()}else cacheSave()}
+const endDragP=e=>{
+ if(!dp)return;clp();const d=dp;dp=null;
+ d.el.classList.remove('lift');d.el.style.transform='';
+ const g=document.querySelector('.grid');if(g)g.querySelectorAll('.pins').forEach(x=>x.classList.remove('pins'));
+ if(d.on){noclick=true;
+  if(!d.moved)prodMenu(d.id);
+  else if(g){const ids=[...g.querySelectorAll('[data-pid]')].map(x=>x.dataset.pid).filter(i=>i!=d.id);const k=d.before?ids.indexOf(d.before.dataset.pid):ids.length;ids.splice(k,0,d.id);reorderProd(ids)}}
+ else if(d.armed){noclick=true;prodMenu(d.id)}};
+document.addEventListener('pointerup',endDragP);
+document.addEventListener('pointercancel',endDragP);
+document.addEventListener('touchmove',e=>{if(dp&&dp.on)e.preventDefault()},{passive:false});
 
 /* ---------- productos ---------- */
 function prodMenu(id){const p=S.prod.find(x=>x.id==id);if(!p)return;modal(`<b>${esc(p.n)}</b><button class="btn" onclick="prodEd('${id}')">Editar</button><button class="btn dng" onclick="ask('Se eliminará el producto para siempre. ¿Continuar?',()=>prodDel('${id}'))">Eliminar</button><button class="btn" onclick="mc()">Cerrar</button>`)}
